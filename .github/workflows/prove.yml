@@ -1,0 +1,23 @@
+name: prove
+on: { push: { branches: ['prove/**'] } }
+jobs:
+  real-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 4 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: |
+          pip install -q -e . 
+
+      - run: OPENAI_API_KEY=x python -m unittest tests.test_coevolution tests.test_coevolution_regressions -v
+      - run: for i in $(seq 30); do OPENAI_API_KEY=x python -m unittest tests.test_coevolution.TestCoevolution.test_failed_programs_do_not_end_the_run 2>&1 | grep -E "^(OK|FAILED)"; done | sort | uniq -c
+      - name: With the fix
+        run: python prove/run.py
+      - run: git checkout HEAD~2 -- openevolve
+      - name: Without the fix
+        run: python prove/run.py
+      - name: The new test must fail
+        run: |
+          if OPENAI_API_KEY=x python -m unittest tests.test_coevolution tests.test_coevolution_regressions -v; then echo "passed without the fix"; exit 1; fi
