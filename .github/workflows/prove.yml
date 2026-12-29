@@ -1,0 +1,23 @@
+name: prove
+on: { push: { branches: ['prove/**'] } }
+jobs:
+  real-run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 4 }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - run: |
+          pip install -q -e . 
+
+      - run: OPENAI_API_KEY=x python -m unittest tests.test_artifacts tests.test_trace_artifact_serialization -v
+      - name: With the fix
+        run: python prove/run.py
+      - run: git checkout HEAD~2 -- openevolve
+      - name: Without the fix
+        if: always()
+        run: python prove/run.py
+      - name: The new test must fail
+        run: |
+          if OPENAI_API_KEY=x python -m unittest tests.test_artifacts tests.test_trace_artifact_serialization -v; then echo "passed without the fix"; exit 1; fi
